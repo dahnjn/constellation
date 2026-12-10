@@ -10,40 +10,73 @@
 html, body { width: 100%; height: 100%; background: #050a14; font-family: 'Courier New', monospace; color: #e0eaff; overflow: hidden; }
 button, input, select { font-family: 'Courier New', monospace; }
 #screen-setup, #screen-game, #screen-designer { position: fixed; inset: 0; }
-#screen-setup { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 28px 20px 32px; overflow: auto; }
+#screen-setup { display: flex; flex-direction: row; align-items: stretch; overflow: hidden; background: #050a14; }
 #screen-game { display: none; flex-direction: column; align-items: stretch; }
 #screen-designer { display: none; background: #050a14; grid-template-columns: 312px 1fr; grid-template-rows: auto 1fr auto; z-index: 5; }
 
-#screen-setup h1, .wordmark { font-size: clamp(36px, 6vw, 56px); letter-spacing: 12px; color: transparent; font-weight: 400; text-transform: uppercase; font-family: 'Gill Sans', 'Optima', 'Futura', 'Century Gothic', sans-serif; -webkit-text-stroke: 1.5px #ffffff; filter: drop-shadow(0 0 18px #00ffff88); }
-#screen-setup .tag { font-size: 11px; letter-spacing: 2.4px; color: #8ab8d8; text-align: center; max-width: 520px; line-height: 1.9; text-transform: uppercase; font-weight: 600; }
+#lobby-rail { width: 400px; flex: 0 0 400px; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #1a3050; background: #070f1c; }
+#lobby-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: stretch; padding: 28px 24px 22px 28px; gap: 0; }
+#lobby-stage { flex: 1; min-width: 0; position: relative; background: #050a14; }
+#lobby-cv { display: block; width: 100%; height: 100%; }
+#lobby-meta { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 14px; background: rgba(5, 12, 24, 0.78); border: 1px solid #1a3050; border-radius: 4px; backdrop-filter: blur(6px); }
+#lobby-map-name { font-size: 11px; letter-spacing: 2.4px; color: #fff; text-transform: uppercase; font-weight: 700; }
+#lobby-map-count { font-size: 10px; letter-spacing: 1.6px; color: #8ab8d8; text-transform: uppercase; font-weight: 700; }
+#lobby-reseed { padding: 6px 10px; font-size: 10px; }
+#lobby-reseed:disabled { opacity: 0.35; cursor: default; }
+
+#screen-setup h1 { margin: 0; text-align: left; font-size: 22px; letter-spacing: 0.12em; line-height: 1.15; color: transparent; font-weight: 400; text-transform: uppercase; font-family: 'Gill Sans', 'Optima', 'Futura', 'Century Gothic', sans-serif; -webkit-text-stroke: 1px #ffffff; filter: drop-shadow(0 0 14px #00ffff66); }
+#screen-setup .tag { margin: 10px 0 0; text-align: left; font-size: 11px; letter-spacing: 1.4px; color: #8ab8d8; max-width: none; line-height: 1.65; text-transform: uppercase; font-weight: 600; }
+.lobby-sec { margin: 22px 0 8px; text-align: left; font-size: 10px; letter-spacing: 2.6px; color: #6e94b0; text-transform: uppercase; font-weight: 700; }
+#team-inputs { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
+.roster-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.roster-pip { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
+.roster-name { flex: 1; width: auto; min-width: 0; }
+.roster-you { flex: 0 0 118px; width: 118px; text-align: right; font-size: 10px; letter-spacing: 2px; color: #6e94b0; text-transform: uppercase; font-weight: 700; }
+.lobby-field { margin-top: 14px; width: 100%; }
+.tune-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.tune-head span, .tune-label { font-size: 10px; letter-spacing: 2.4px; color: #8ab8d8; text-transform: uppercase; font-weight: 700; }
+.tune-head b, #stc-disp.tune-val { font-size: 16px; color: #fff; letter-spacing: 1px; font-weight: 700; }
+.tune-row { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 12px; }
+.tune-step { display: flex; align-items: center; gap: 8px; }
+#lobby-actions { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 22px; }
+#lobby-actions .btn { width: 100%; }
+#lobby-actions .btn.primary { padding: 14px 12px; letter-spacing: 3px; }
+
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .lbl { font-size: 11px; letter-spacing: 3px; color: #8ab8d8; text-transform: uppercase; width: 72px; text-align: right; font-weight: 600; }
 .team-input { background: #0d1e35; border: 1.5px solid #3a6090; border-radius: 4px; color: #fff; padding: 8px 12px; font-size: 13px; letter-spacing: 2px; width: 148px; font-weight: 700; }
 .team-input:focus { outline: none; background: #0f2240; }
-.nbtn, .io-btn, .btn, .map-chip, .cpu-toggle, .diff-btn, .mode-btn { background: #0d1e35; border: 1.5px solid #3a6090; border-radius: 4px; color: #c8e0ff; cursor: pointer; text-transform: uppercase; font-weight: 700; letter-spacing: 1.5px; }
+.nbtn, .io-btn, .btn, .map-chip, .map-card, .cpu-toggle, .diff-btn, .mode-btn { background: #0d1e35; border: 1.5px solid #3a6090; border-radius: 4px; color: #c8e0ff; cursor: pointer; text-transform: uppercase; font-weight: 700; letter-spacing: 1.5px; }
 .nbtn { width: 34px; height: 34px; font-size: 20px; line-height: 1; border-radius: 3px; color: #fff; }
-.nbtn:hover, .btn:hover, .map-chip:hover, .io-btn:hover, .mode-btn:hover, .diff-btn:hover { border-color: #7aacdf; color: #fff; background: #132535; }
+.nbtn:hover, .btn:hover, .map-chip:hover, .map-card:hover, .io-btn:hover, .mode-btn:hover, .diff-btn:hover { border-color: #7aacdf; color: #fff; background: #132535; }
+.nbtn:disabled { opacity: 0.35; cursor: default; }
 .nval { font-size: 22px; color: #fff; min-width: 52px; text-align: center; font-weight: 700; }
 .btn { padding: 9px 18px; font-size: 11px; letter-spacing: 2.5px; }
 .btn.primary { border-color: #5a9cdf; color: #fff; padding: 14px 36px; font-size: 14px; letter-spacing: 4px; }
 .btn.primary:hover { background: #132840; border-color: #8abcff; }
 .btn:disabled, .mode-btn:disabled { opacity: 0.35; cursor: default; }
-.actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; margin-top: 4px; }
-#team-inputs { flex-direction: column; gap: 8px; }
-.team-row { display: flex; align-items: center; gap: 8px; }
-.cpu-toggle { padding: 7px 10px; font-size: 10px; letter-spacing: 1.5px; min-width: 76px; color: #8ab8d8; border-color: #2a4060; }
-.cpu-toggle.on { border-color: #ffffff; color: #111; background: #ffffff; }
-.cpu-toggle.on:hover { background: #e8f4ff; color: #111; }
-.diff-group { display: flex; gap: 4px; }
-.diff-btn { padding: 6px 7px; font-size: 9px; letter-spacing: 1px; color: #8ab8d8; border-color: #2a4060; }
+.diff-group { display: flex; gap: 3px; flex: 0 0 118px; width: 118px; }
+.diff-btn { flex: 1; padding: 6px 0; font-size: 9px; letter-spacing: 0.5px; color: #8ab8d8; border-color: #2a4060; text-align: center; }
 .diff-btn.on { background: #fff; color: #111; border-color: #fff; }
+.map-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+.map-card { padding: 11px 2px; font-size: 10px; letter-spacing: 0.8px; color: #9ec4e4; text-align: center; }
+.map-card.on { border-color: #dff6ff; color: #fff; background: #12304e; box-shadow: 0 0 12px #00ffff33; }
 .map-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 640px; }
 .map-chip { padding: 7px 10px; font-size: 10px; letter-spacing: 1.4px; color: #9ec4e4; }
 .map-chip.on { border-color: #dff6ff; color: #fff; background: #12304e; box-shadow: 0 0 12px #00ffff33; }
 .slider-row { width: min(460px, 92vw); display: flex; align-items: center; gap: 10px; }
+#lobby-rail .slider-row { width: 100%; }
 input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 4px; background: #1a3a5c; border-radius: 99px; outline: none; }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #f4fbff; border: 2px solid #5a9cdf; cursor: pointer; }
+input[type=range]:disabled { opacity: 0.4; }
 .hint { font-size: 10px; letter-spacing: 1.6px; color: #4d6e88; text-transform: uppercase; text-align: center; font-weight: 600; }
+
+@media (max-width: 920px) {
+  #screen-setup { flex-direction: column; overflow: auto; }
+  #lobby-stage { order: -1; flex: none; height: 38vh; min-height: 240px; }
+  #lobby-rail { width: 100%; flex: none; border-right: none; border-bottom: 1px solid #1a3050; }
+  #lobby-scroll { overflow: visible; }
+}
 
 #hud { display: flex; border-bottom: 1px solid #1a3050; flex-shrink: 0; }
 .thud { flex: 1; padding: 10px 14px; border-right: 1px solid #1a3050; min-width: 0; }
@@ -102,38 +135,52 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 <body>
 
 <div id="screen-setup">
-  <h1>Constellation</h1>
-  <p class="tag">Claim the stars. Link both headquarters. The longest chain between them scores twice.</p>
+  <aside id="lobby-rail">
+    <div id="lobby-scroll">
+      <h1>Constellation</h1>
+      <p class="tag">Claim the stars. Link both headquarters. That chain scores twice.</p>
 
-  <div id="team-inputs" class="row"></div>
+      <div class="lobby-sec">Roster</div>
+      <div id="team-inputs"></div>
 
-  <div class="row">
-    <span class="lbl">Stars</span>
-    <button class="nbtn" id="dec-s" type="button" aria-label="Fewer stars">&#8722;</button>
-    <span class="nval" id="sc-disp">20</span>
-    <button class="nbtn" id="inc-s" type="button" aria-label="More stars">+</button>
-  </div>
-  <div class="slider-row">
-    <input id="star-slider" type="range" min="8" max="2400" value="20" aria-label="Star count">
-  </div>
+      <div class="lobby-sec">Sky</div>
+      <div id="map-chips" class="map-grid"></div>
 
-  <div class="row">
-    <span class="lbl">Map</span>
-  </div>
-  <div id="map-chips" class="map-chips"></div>
+      <div class="lobby-field">
+        <div class="tune-head">
+          <span>Stars</span>
+          <b id="sc-disp">20</b>
+        </div>
+        <div class="slider-row">
+          <button class="nbtn" id="dec-s" type="button" aria-label="Fewer stars">&#8722;</button>
+          <input id="star-slider" type="range" min="8" max="2400" value="20" aria-label="Star count">
+          <button class="nbtn" id="inc-s" type="button" aria-label="More stars">+</button>
+        </div>
+      </div>
 
-  <div class="row">
-    <span class="lbl">Steals</span>
-    <button class="nbtn" id="dec-st" type="button" aria-label="Fewer steals">&#8722;</button>
-    <span class="nval" id="stc-disp">1</span>
-    <button class="nbtn" id="inc-st" type="button" aria-label="More steals">+</button>
-  </div>
+      <div class="tune-row">
+        <span class="tune-label">Steals</span>
+        <div class="tune-step">
+          <button class="nbtn" id="dec-st" type="button" aria-label="Fewer steals">&#8722;</button>
+          <span id="stc-disp" class="tune-val">1</span>
+          <button class="nbtn" id="inc-st" type="button" aria-label="More steals">+</button>
+        </div>
+      </div>
 
-  <div class="actions">
-    <button class="btn primary" id="start-btn" type="button">Launch Game</button>
-    <button class="btn" id="design-btn" type="button">Design Map</button>
+      <div id="lobby-actions">
+        <button class="btn primary" id="start-btn" type="button">Launch Game</button>
+        <button class="btn" id="design-btn" type="button">Design Map</button>
+      </div>
+    </div>
+  </aside>
+  <div id="lobby-stage">
+    <canvas id="lobby-cv"></canvas>
+    <div id="lobby-meta">
+      <span id="lobby-map-name">Classic</span>
+      <span id="lobby-map-count">20 stars</span>
+      <button class="io-btn" id="lobby-reseed" type="button">Reseed</button>
+    </div>
   </div>
-  <p class="hint">Drag to pan · scroll to zoom · double-click fits the sky</p>
 </div>
 
 <div id="screen-designer">
@@ -410,40 +457,42 @@ function renderInputs() {
   lockRoster();
   var w = document.getElementById('team-inputs');
   w.innerHTML = '';
-  function nameField(idx, label) {
-    var row = document.createElement('div');
-    row.className = 'team-row';
-    var lab = document.createElement('span');
-    lab.className = 'lbl';
-    lab.style.width = '64px';
-    lab.textContent = label;
-    var inp = document.createElement('input');
-    inp.className = 'team-input';
-    inp.maxLength = 16;
-    inp.value = teamNames[idx];
-    inp.style.borderColor = COLORS[idx];
-    inp.style.color = COLORS[idx];
-    inp.setAttribute('aria-label', label + ' name');
-    inp.addEventListener('input', function (e) { teamNames[idx] = e.target.value; });
-    row.appendChild(lab);
-    row.appendChild(inp);
-    return row;
-  }
-  w.appendChild(nameField(0, 'You'));
-  for (var i = 1; i < 4; i++) {
+  for (var i = 0; i < 4; i++) {
     (function (idx) {
-      var row = nameField(idx, idx === 1 ? 'Rivals' : '');
-      var group = document.createElement('div');
-      group.className = 'diff-group';
-      ['easy', 'medium', 'hard'].forEach(function (d) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'diff-btn' + (cpuDiff[idx] === d ? ' on' : '');
-        b.textContent = d === 'medium' ? 'Med' : d.charAt(0).toUpperCase() + d.slice(1);
-        b.addEventListener('click', function () { cpuDiff[idx] = d; renderInputs(); });
-        group.appendChild(b);
-      });
-      row.appendChild(group);
+      var row = document.createElement('div');
+      row.className = 'roster-row';
+      var pip = document.createElement('span');
+      pip.className = 'roster-pip';
+      pip.style.background = COLORS[idx];
+      pip.style.boxShadow = '0 0 8px ' + COLORS[idx];
+      var inp = document.createElement('input');
+      inp.className = 'team-input roster-name';
+      inp.maxLength = 16;
+      inp.value = teamNames[idx];
+      inp.style.borderColor = COLORS[idx];
+      inp.style.color = COLORS[idx];
+      inp.setAttribute('aria-label', (idx === 0 ? 'Your' : teamNames[idx]) + ' name');
+      inp.addEventListener('input', function (e) { teamNames[idx] = e.target.value; });
+      row.appendChild(pip);
+      row.appendChild(inp);
+      if (idx === 0) {
+        var you = document.createElement('span');
+        you.className = 'roster-you';
+        you.textContent = 'Human';
+        row.appendChild(you);
+      } else {
+        var group = document.createElement('div');
+        group.className = 'diff-group';
+        ['easy', 'medium', 'hard'].forEach(function (d) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'diff-btn' + (cpuDiff[idx] === d ? ' on' : '');
+          b.textContent = d === 'medium' ? 'Med' : d.charAt(0).toUpperCase() + d.slice(1);
+          b.addEventListener('click', function () { cpuDiff[idx] = d; renderInputs(); });
+          group.appendChild(b);
+        });
+        row.appendChild(group);
+      }
       w.appendChild(row);
     })(i);
   }
@@ -460,11 +509,16 @@ function setStars(n) {
   slider.max = String(MAX_STARS);
   slider.value = String(Math.min(starCount, MAX_STARS));
   slider.disabled = !!fixed;
+  var dec = document.getElementById('dec-s');
+  var inc = document.getElementById('inc-s');
+  if (dec) dec.disabled = !!fixed;
+  if (inc) inc.disabled = !!fixed;
+  scheduleLobbyPreview();
 }
 function setStyle(id) {
   mapStyle = id;
   var chips = document.getElementById('map-chips').children;
-  for (var i = 0; i < chips.length; i++) chips[i].className = 'map-chip' + (chips[i].getAttribute('data-style') === id ? ' on' : '');
+  for (var i = 0; i < chips.length; i++) chips[i].className = 'map-card' + (chips[i].getAttribute('data-style') === id ? ' on' : '');
   if (id === 'castle' && starCount < 500) setStars(900);
   else setStars(starCount);
 }
@@ -474,7 +528,7 @@ function renderStyleChips() {
   STYLES.forEach(function (s) {
     var b = document.createElement('button');
     b.type = 'button';
-    b.className = 'map-chip' + (s.id === mapStyle ? ' on' : '');
+    b.className = 'map-card' + (s.id === mapStyle ? ' on' : '');
     b.textContent = s.name;
     b.title = s.blurb;
     b.setAttribute('data-style', s.id);
@@ -2846,7 +2900,7 @@ function bootGame(spec) {
 }
 document.getElementById('start-btn').onclick = function () {
   var params = paramMemory[mapStyle] || defaultParams(mapStyle);
-  bootGame({ style: mapStyle, count: starCount, params: params, seed: randSeed() });
+  bootGame({ style: mapStyle, count: starCount, params: params, seed: lobbySeed });
 };
 document.getElementById('play-again-btn').onclick = function () {
   cpuSerial++;
@@ -2858,6 +2912,7 @@ document.getElementById('play-again-btn').onclick = function () {
   renderInputs();
   setStyle(mapStyle);
   setStars(starCount);
+  scheduleLobbyPreview();
 };
 function closeScore() {
   scoreEl.style.display = 'none';
@@ -2915,6 +2970,7 @@ document.getElementById('load-cancel-btn').onclick = function () { document.getE
 window.addEventListener('resize', function () {
   if (gameEl.style.display !== 'none' && nodes) { resizeGame(); }
   if (designerEl.style.display !== 'none') resizeDesigner(false);
+  if (setupEl.style.display !== 'none') scheduleLobbyPreview();
 });
 window.addEventListener('keydown', function (e) {
   var tag = e.target && e.target.tagName;
@@ -3222,6 +3278,7 @@ function openDesigner() {
 function closeDesigner() {
   designerEl.style.display = 'none';
   setupEl.style.display = 'flex';
+  scheduleLobbyPreview();
 }
 document.getElementById('design-btn').onclick = openDesigner;
 document.getElementById('d-back').onclick = closeDesigner;
@@ -3330,6 +3387,118 @@ document.getElementById('d-launch').onclick = function () {
   };
   bootGame({ design: snapshot });
 };
+
+var lobbySeed = randSeed();
+var lobbyTimer = null;
+var lCanvas = document.getElementById('lobby-cv');
+var lCtx = lCanvas.getContext('2d');
+var lW = 0, lH = 0, lCam = { x: 0, y: 0, k: 1 };
+var lNodes = null, lEdges = null, lMeta = null;
+function scheduleLobbyPreview() {
+  if (lobbyTimer) clearTimeout(lobbyTimer);
+  lobbyTimer = setTimeout(renderLobbyPreview, 48);
+}
+function renderLobbyPreview() {
+  lobbyTimer = null;
+  if (setupEl.style.display === 'none') return;
+  var stage = document.getElementById('lobby-stage');
+  lW = stage.clientWidth;
+  lH = stage.clientHeight;
+  if (lW < 2 || lH < 2) return;
+  var pd = Math.min(window.devicePixelRatio || 1, 2);
+  lCanvas.width = Math.max(1, Math.floor(lW * pd));
+  lCanvas.height = Math.max(1, Math.floor(lH * pd));
+  try {
+    var st = styleById(mapStyle);
+    var field = playfield(lW, lH);
+    var aspect = field.w / Math.max(1, field.h);
+    var params = paramMemory[mapStyle] || defaultParams(mapStyle);
+    var design = generateMap(mapStyle, starCount, params, lobbySeed, st.fit === 'square' ? 1 : aspect);
+    if (!design.lockAspect) design.aspect = aspect;
+    var built = materialize(design, lW, lH);
+    lNodes = built.nodes;
+    lEdges = built.edges;
+    lMeta = built.meta;
+    fitLobby();
+  } catch (err) {
+    console.error(err);
+  }
+  var shown = lNodes ? lNodes.length : starCount;
+  document.getElementById('lobby-map-name').textContent = styleById(mapStyle).name;
+  document.getElementById('lobby-map-count').textContent = shown + (shown === 1 ? ' star' : ' stars');
+  var reseed = document.getElementById('lobby-reseed');
+  var fixed = !!styleById(mapStyle).fixed;
+  reseed.disabled = fixed;
+  reseed.textContent = fixed ? 'Fixed' : 'Reseed';
+}
+function fitLobby() {
+  if (!lNodes || !lNodes.length) { drawLobby(); return; }
+  var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (var i = 0; i < lNodes.length; i++) {
+    if (lNodes[i].x < minX) minX = lNodes[i].x;
+    if (lNodes[i].y < minY) minY = lNodes[i].y;
+    if (lNodes[i].x > maxX) maxX = lNodes[i].x;
+    if (lNodes[i].y > maxY) maxY = lNodes[i].y;
+  }
+  var pad = 42;
+  var bw = Math.max(30, maxX - minX), bh = Math.max(30, maxY - minY);
+  var k = Math.min((lW - pad * 2) / bw, (lH - pad * 2) / bh);
+  lCam.k = (!isFinite(k) || k <= 0) ? 1 : k;
+  lCam.x = (minX + maxX) / 2;
+  lCam.y = (minY + maxY) / 2;
+  drawLobby();
+}
+function drawLobby() {
+  if (!lCtx || lW < 2) return;
+  var pd = Math.min(window.devicePixelRatio || 1, 2);
+  lCtx.setTransform(pd, 0, 0, pd, 0, 0);
+  lCtx.fillStyle = '#050a14';
+  lCtx.fillRect(0, 0, lW, lH);
+  for (var i = 0; i < 110; i++) {
+    var sx = (i * 97.3 + 19) % lW, sy = (i * 53.7 + 11) % lH;
+    lCtx.beginPath();
+    lCtx.arc(sx, sy, i % 5 === 0 ? 1.05 : 0.4, 0, Math.PI * 2);
+    lCtx.fillStyle = 'rgba(170,200,255,0.16)';
+    lCtx.fill();
+  }
+  if (!lNodes || !lEdges) return;
+  lCtx.setTransform(pd * lCam.k, 0, 0, pd * lCam.k, pd * (lW / 2 - lCam.x * lCam.k), pd * (lH / 2 - lCam.y * lCam.k));
+  if (lMeta && lMeta.foci && lMeta.foci.length && lMeta.nebula && lMeta.nebula !== 'none') {
+    var cols = NEBULA[lMeta.nebula] || [];
+    for (var f = 0; f < lMeta.foci.length; f++) {
+      var R = lMeta.glow || 180;
+      var g = lCtx.createRadialGradient(lMeta.foci[f].x, lMeta.foci[f].y, 0, lMeta.foci[f].x, lMeta.foci[f].y, R);
+      g.addColorStop(0, cols[f % Math.max(1, cols.length)] || 'rgba(80,140,255,0.14)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      lCtx.fillStyle = g;
+      lCtx.beginPath();
+      lCtx.arc(lMeta.foci[f].x, lMeta.foci[f].y, R, 0, Math.PI * 2);
+      lCtx.fill();
+    }
+  }
+  var rad = clamp(15 * Math.sqrt(28 / Math.max(1, lNodes.length)), lNodes.length > 800 ? 1.25 : 2.1, 13);
+  lCtx.lineCap = 'round';
+  lCtx.strokeStyle = lNodes.length > 180 ? 'rgba(120,176,214,0.62)' : 'rgba(100,164,204,0.8)';
+  lCtx.lineWidth = (lNodes.length > 500 ? 1.05 : 1.45) / lCam.k;
+  lCtx.beginPath();
+  for (var e = 0; e < lEdges.length; e++) {
+    lCtx.moveTo(lNodes[lEdges[e].a].x, lNodes[lEdges[e].a].y);
+    lCtx.lineTo(lNodes[lEdges[e].b].x, lNodes[lEdges[e].b].y);
+  }
+  lCtx.stroke();
+  lCtx.fillStyle = '#e9f7ff';
+  for (var n = 0; n < lNodes.length; n++) {
+    lCtx.beginPath();
+    lCtx.arc(lNodes[n].x, lNodes[n].y, rad, 0, Math.PI * 2);
+    lCtx.fill();
+  }
+}
+document.getElementById('lobby-reseed').onclick = function () {
+  if (styleById(mapStyle).fixed) return;
+  lobbySeed = randSeed();
+  scheduleLobbyPreview();
+};
+scheduleLobbyPreview();
 
 if (DEBUG) {
   window.gameDebug = {
