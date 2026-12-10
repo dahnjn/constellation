@@ -105,12 +105,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
   <h1>Constellation</h1>
   <p class="tag">Claim the stars. Link both headquarters. The longest chain between them scores twice.</p>
 
-  <div class="row">
-    <span class="lbl">Teams</span>
-    <button class="nbtn" id="dec-t" type="button" aria-label="Fewer teams">&#8722;</button>
-    <span class="nval" id="tc-disp">2</span>
-    <button class="nbtn" id="inc-t" type="button" aria-label="More teams">+</button>
-  </div>
   <div id="team-inputs" class="row"></div>
 
   <div class="row">
@@ -120,7 +114,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
     <button class="nbtn" id="inc-s" type="button" aria-label="More stars">+</button>
   </div>
   <div class="slider-row">
-    <input id="star-slider" type="range" min="8" max="500" value="20" aria-label="Star count">
+    <input id="star-slider" type="range" min="8" max="2400" value="20" aria-label="Star count">
   </div>
 
   <div class="row">
@@ -137,7 +131,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
 
   <div class="actions">
     <button class="btn primary" id="start-btn" type="button">Launch Game</button>
-    <button class="btn" id="solo-btn" type="button">Solo vs CPU</button>
     <button class="btn" id="design-btn" type="button">Design Map</button>
   </div>
   <p class="hint">Drag to pan · scroll to zoom · double-click fits the sky</p>
@@ -153,7 +146,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
     <div id="d-styles" class="d-grid"></div>
     <div class="param">
       <span>Stars <b id="d-count-val">80</b></span>
-      <input id="d-count" type="range" min="8" max="500" value="80">
+      <input id="d-count" type="range" min="8" max="2400" value="80">
     </div>
     <div id="d-params"></div>
     <div class="seed-row">
@@ -306,7 +299,9 @@ var STYLES = [
     { key: 'strands', label: 'Strands', min: 1, max: 4, value: 2 },
     { key: 'waves', label: 'Waves', min: 1, max: 8, value: 3 },
     { key: 'amp', label: 'Amplitude', min: 12, max: 90, value: 42 }
-  ]}
+  ]},
+  { id: 'castle', name: 'Castle', fit: 'rect', blurb: 'A citadel of spires, a courtyard tree, and a maze below', params: [] },
+  { id: 'beast', name: 'Beast', fit: 'rect', blurb: 'A winged constellation with four great hubs', params: [], fixed: true }
 ];
 var NEBULA = {
   spiral: ['rgba(50,110,255,0.22)', 'rgba(150,50,200,0.12)'],
@@ -321,10 +316,11 @@ var FAST = /(?:\?|&)fast=1(?:&|$)/.test(location.search);
 var DEBUG = /(?:\?|&)debug=1(?:&|$)/.test(location.search);
 var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-var teamCount = 2;
+var MAX_STARS = 2400;
+var teamCount = 4;
 var starCount = 20;
-var teamNames = ['Cyan', 'Magenta', 'Lime', 'Gold'];
-var isComputer = [false, false, false, false];
+var teamNames = ['You', 'Magenta', 'Lime', 'Gold'];
+var isComputer = [false, true, true, true];
 var cpuDiff = ['medium', 'medium', 'medium', 'medium'];
 var stealsPerTeam = 1;
 var mapStyle = 'classic';
@@ -401,58 +397,76 @@ function pace(ms) {
 function minStars() { return Math.max(8, teamCount * 2); }
 
 /* ── SETUP ─────────────────────────────────────────────── */
+function lockRoster() {
+  teamCount = 4;
+  isComputer = [false, true, true, true];
+  var defaults = ['You', 'Magenta', 'Lime', 'Gold'];
+  for (var i = 0; i < 4; i++) {
+    if (!teamNames[i]) teamNames[i] = defaults[i];
+    if (!cpuDiff[i]) cpuDiff[i] = 'medium';
+  }
+}
 function renderInputs() {
+  lockRoster();
   var w = document.getElementById('team-inputs');
   w.innerHTML = '';
-  for (var i = 0; i < teamCount; i++) {
+  function nameField(idx, label) {
+    var row = document.createElement('div');
+    row.className = 'team-row';
+    var lab = document.createElement('span');
+    lab.className = 'lbl';
+    lab.style.width = '64px';
+    lab.textContent = label;
+    var inp = document.createElement('input');
+    inp.className = 'team-input';
+    inp.maxLength = 16;
+    inp.value = teamNames[idx];
+    inp.style.borderColor = COLORS[idx];
+    inp.style.color = COLORS[idx];
+    inp.setAttribute('aria-label', label + ' name');
+    inp.addEventListener('input', function (e) { teamNames[idx] = e.target.value; });
+    row.appendChild(lab);
+    row.appendChild(inp);
+    return row;
+  }
+  w.appendChild(nameField(0, 'You'));
+  for (var i = 1; i < 4; i++) {
     (function (idx) {
-      var row = document.createElement('div');
-      row.className = 'team-row';
-      var inp = document.createElement('input');
-      inp.className = 'team-input';
-      inp.maxLength = 16;
-      inp.value = teamNames[idx] || ('Team ' + (idx + 1));
-      inp.style.borderColor = COLORS[idx];
-      inp.style.color = COLORS[idx];
-      inp.setAttribute('aria-label', 'Team ' + (idx + 1) + ' name');
-      inp.addEventListener('input', function (e) { teamNames[idx] = e.target.value; });
-      var tog = document.createElement('button');
-      tog.type = 'button';
-      tog.className = 'cpu-toggle' + (isComputer[idx] ? ' on' : '');
-      tog.textContent = isComputer[idx] ? 'CPU' : 'Human';
-      tog.setAttribute('aria-pressed', isComputer[idx] ? 'true' : 'false');
-      tog.addEventListener('click', function () {
-        isComputer[idx] = !isComputer[idx];
-        renderInputs();
+      var row = nameField(idx, idx === 1 ? 'Rivals' : '');
+      var group = document.createElement('div');
+      group.className = 'diff-group';
+      ['easy', 'medium', 'hard'].forEach(function (d) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'diff-btn' + (cpuDiff[idx] === d ? ' on' : '');
+        b.textContent = d === 'medium' ? 'Med' : d.charAt(0).toUpperCase() + d.slice(1);
+        b.addEventListener('click', function () { cpuDiff[idx] = d; renderInputs(); });
+        group.appendChild(b);
       });
-      row.appendChild(inp);
-      row.appendChild(tog);
-      if (isComputer[idx]) {
-        var group = document.createElement('div');
-        group.className = 'diff-group';
-        ['easy', 'medium', 'hard'].forEach(function (d) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'diff-btn' + (cpuDiff[idx] === d ? ' on' : '');
-          b.textContent = d === 'medium' ? 'Med' : d.charAt(0).toUpperCase() + d.slice(1);
-          b.addEventListener('click', function () { cpuDiff[idx] = d; renderInputs(); });
-          group.appendChild(b);
-        });
-        row.appendChild(group);
-      }
+      row.appendChild(group);
       w.appendChild(row);
     })(i);
   }
 }
+function starStep(n, dir) {
+  var step = n < 40 ? 2 : n < 120 ? 10 : n < 400 ? 20 : n < 1000 ? 50 : 100;
+  return dir < 0 ? (n <= 40 ? 2 : n <= 120 ? 10 : n <= 400 ? 20 : n <= 1000 ? 50 : 100) : step;
+}
 function setStars(n) {
-  starCount = clamp(n | 0, minStars(), 500);
+  var fixed = styleById(mapStyle).fixed ? (BEAST_PTS.length / 2) : 0;
+  starCount = fixed ? fixed : clamp(n | 0, minStars(), MAX_STARS);
   document.getElementById('sc-disp').textContent = String(starCount);
-  document.getElementById('star-slider').value = String(starCount);
+  var slider = document.getElementById('star-slider');
+  slider.max = String(MAX_STARS);
+  slider.value = String(Math.min(starCount, MAX_STARS));
+  slider.disabled = !!fixed;
 }
 function setStyle(id) {
   mapStyle = id;
   var chips = document.getElementById('map-chips').children;
   for (var i = 0; i < chips.length; i++) chips[i].className = 'map-chip' + (chips[i].getAttribute('data-style') === id ? ' on' : '');
+  if (id === 'castle' && starCount < 500) setStars(900);
+  else setStars(starCount);
 }
 function renderStyleChips() {
   var host = document.getElementById('map-chips');
@@ -468,20 +482,8 @@ function renderStyleChips() {
     host.appendChild(b);
   });
 }
-document.getElementById('dec-t').onclick = function () {
-  if (teamCount > 2) { teamCount--; document.getElementById('tc-disp').textContent = String(teamCount); renderInputs(); setStars(starCount); }
-};
-document.getElementById('inc-t').onclick = function () {
-  if (teamCount < 4) { teamCount++; document.getElementById('tc-disp').textContent = String(teamCount); renderInputs(); setStars(Math.max(starCount, minStars())); }
-};
-document.getElementById('dec-s').onclick = function () {
-  var step = starCount <= 40 ? 2 : starCount <= 120 ? 10 : 20;
-  setStars(starCount - step);
-};
-document.getElementById('inc-s').onclick = function () {
-  var step = starCount < 40 ? 2 : starCount < 120 ? 10 : 20;
-  setStars(starCount + step);
-};
+document.getElementById('dec-s').onclick = function () { setStars(starCount - starStep(starCount, -1)); };
+document.getElementById('inc-s').onclick = function () { setStars(starCount + starStep(starCount, 1)); };
 document.getElementById('star-slider').oninput = function () { setStars(+this.value); };
 document.getElementById('dec-st').onclick = function () {
   if (stealsPerTeam > 0) { stealsPerTeam--; document.getElementById('stc-disp').textContent = String(stealsPerTeam); }
@@ -546,6 +548,36 @@ function ensureLinks(points, links, aspect) {
 function knnLinks(points, k, maxD, aspect, mask) {
   var links = [], set = {};
   var max2 = maxD * maxD;
+  var n = points.length;
+  if (n > 480) {
+    var cell = Math.max(maxD, 1e-6);
+    var buckets = {};
+    for (var i0 = 0; i0 < n; i0++) {
+      var ix = Math.floor(points[i0].x * aspect / cell);
+      var iy = Math.floor(points[i0].y / cell);
+      var key = ix + ',' + iy;
+      (buckets[key] || (buckets[key] = [])).push(i0);
+    }
+    for (var i1 = 0; i1 < n; i1++) {
+      if (mask && !mask(i1)) continue;
+      var ix1 = Math.floor(points[i1].x * aspect / cell);
+      var iy1 = Math.floor(points[i1].y / cell);
+      var scored = [];
+      for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {
+        var bucket = buckets[(ix1 + dx) + ',' + (iy1 + dy)];
+        if (!bucket) continue;
+        for (var t = 0; t < bucket.length; t++) {
+          var j = bucket[t];
+          if (j === i1 || (mask && !mask(j))) continue;
+          var d = dist2(points[i1], points[j], aspect);
+          if (d <= max2) scored.push({ j: j, d: d });
+        }
+      }
+      scored.sort(function (a, b) { return a.d - b.d; });
+      for (var u = 0; u < scored.length && u < k; u++) addLink(links, set, i1, scored[u].j);
+    }
+    return { links: links, set: set };
+  }
   for (var i = 0; i < points.length; i++) {
     if (mask && !mask(i)) continue;
     var scored = [];
@@ -996,11 +1028,253 @@ function genHelix(n, p, rng) {
     foci: [{ x: 0.22, y: 0.5 }, { x: 0.5, y: 0.5 }, { x: 0.78, y: 0.5 }]
   };
 }
+var BEAST_ASPECT = 1.3244;
+var BEAST_PTS = [
+0.6052,0.8260,0.9863,0.3008,0.6219,0.9630,0.4150,0.7220,0.7039,0.9520,0.3448,0.2874,0.6379,0.9173,0.4150,0.1394,0.3210,0.1291,0.2414,0.7071,0.6439,0.8835,0.4423,0.7717,0.4096,0.0157,0.3650,0.8299,0.6052,0.1457,0.3115,0.1795,0.5773,0.6465,0.3924,0.8504,0.3026,0.8197,0.0119,0.4449,0.3109,0.4512,0.1837,0.9551,0.3817,0.1110,0.6153,0.8953,0.2265,0.8110,0.4114,0.2244,0.4946,0.7772,0.8038,0.9315,0.4251,0.2157,0.2004,0.3315,0.9857,0.8724,0.5672,0.2465,0.4102,0.8504,0.7485,0.9189,0.8341,0.4835,0.6486,0.2756,0.4025,0.6449,0.2331,0.7591,0.5630,0.8559,0.6272,0.2346,0.7027,0.6512,0.6445,0.5417,0.6415,0.6055,0.5672,0.2756,0.5660,0.8764,0.4596,0.4504,0.5137,0.9047,0.4905,0.3780,0.4495,0.6535,0.2699,0.8236,0.2669,0.9157,0.2378,0.9299,0.3740,0.0543,0.9477,0.5827,0.5797,0.8693,0.4536,0.9551,0.4423,0.5472,0.2794,0.4055,0.2414,0.8764,0.5666,0.2654,0.5404,0.7425,0.1706,0.8339,0.9620,0.4394,0.6409,0.7898,0.6100,0.4630,0.4780,0.9142,0.4007,0.4024,0.3841,0.7693,0.3240,0.3575,0.2075,0.3882,0.5850,0.4882,0.2699,0.9543,0.3805,0.3449,0.8294,0.5709,0.6171,0.7850,0.4394,0.7331,0.8668,0.9441,0.6100,0.3622,0.5987,0.8102,0.3823,0.1929,0.3549,0.7717,0.2985,0.5354,0.9881,0.5858,0.9572,0.7984,0.5820,0.2921,0.4489,0.4512,0.4174,0.3583,0.4043,0.5709,0.2967,0.9260,0.6629,0.9843,0.6052,0.6142,0.4905,0.9173,0.6576,0.9575,0.6897,0.2661,0.5464,0.4220,0.6005,0.5756,0.5684,0.1764,0.1540,0.2913,0.3734,0.9551,0.5904,0.8205,0.4376,0.4811,0.3847,0.7165,0.7824,0.7843,0.6897,0.5929,0.5333,0.8197,0.4697,0.9283,0.5416,0.8291,0.9114,0.7567,0.9001,0.7071,0.7521,0.9685,0.7075,0.8646,0.7051,0.9118,0.4732,0.6929,0.3847,0.8661,0.4869,0.6937,0.4602,0.6717,0.5624,0.5118,0.4560,0.5071,0.4352,0.8260,0.2622,0.2953,0.4257,0.6921,0.2206,0.9157,0.6177,0.9213,0.8728,0.5307,0.6207,0.7189,0.5892,0.5559,0.4049,0.6654,0.3377,0.4189,0.7937,0.7346,0.3746,0.6732,0.8698,0.7858,0.4489,0.3890,0.9548,0.7283,0.6891,0.5583,0.4524,0.2417,0.3484,0.7378,0.7402,0.8236,0.5678,0.2134,0.5321,0.6937,0.9144,0.4843,0.6094,0.4134,0.2360,0.4512,0.9156,0.6535,0.6891,0.3827,0.5797,0.8339,0.4976,0.8803,0.8698,0.9000,0.7640,0.8780,0.6498,0.8449,0.5690,0.8488,0.5327,0.5622,0.3579,0.6008,0.3983,0.3394,0.4911,0.7945,0.4590,0.3858,0.4590,0.3984,0.3847,0.9157,0.4839,0.6000,0.6100,0.5283,0.5743,0.5709,0.3508,0.2425,0.3074,0.9150,0.5149,0.3709,0.4596,0.8488,0.8484,0.7173,0.4750,0.5709,0.8151,0.8898,0.2628,0.1740,0.4584,0.7425,0.5654,0.3559,0.4489,0.8496,0.4400,0.8323,0.5351,0.8921,0.8532,0.6535,0.8056,0.6709,0.6332,0.5819,0.5541,0.4354,0.8175,0.8189,0.4976,0.7961,0.3995,0.7811,0.6998,0.7654,0.3002,0.7661,0.6278,0.8134,0.4120,0.5496,0.6813,0.7157,0.6415,0.8354,0.6034,0.8559,0.5166,0.7992,0.6332,0.3339,0.7491,0.6913,0.5755,0.9283,0.5024,0.5567,0.7788,0.6323,0.4275,0.6165,0.5440,0.8024,0.5767,0.7465,0.6712,0.8205,0.5137,0.4512,0.5196,0.6362,0.5315,0.8000,0.4483,0.8827,0.6540,0.8283,0.8133,0.6402,0.6243,0.3654,0.5702,0.7504,0.8282,0.6622,0.6237,0.8441,0.5392,0.3646,0.4691,0.8142,0.4709,0.6252,0.4067,0.9567,0.6302,0.7528,0.6855,0.7921,0.5505,0.7622,0.4786,0.4496,0.7931,0.6520,0.6029,0.7291,0.4251,0.5583,0.4929,0.5819,0.9185,0.9134,0.4887,0.8228,0.9037,0.5825,0.4539,0.2722,0.4539,0.9219,0.4535,0.5858
+];
+var BEAST_EDGES = [
+0,186,1,62,1,82,2,92,2,122,3,75,3,120,4,10,4,92,5,72,5,160,6,23,6,122,7,28,7,79,8,22,8,79,9,37,9,181,10,92,11,60,11,168,12,134,13,80,13,181,14,96,14,137,15,79,15,160,16,90,16,184,17,32,17,118,17,179,18,49,18,161,18,181,19,29,19,97,20,81,20,85,20,141,21,51,21,71,21,121,22,52,23,122,24,37,24,181,25,28,25,79,25,134,26,60,26,204,27,76,27,109,27,166,28,134,29,97,29,119,30,146,30,219,31,39,31,59,31,137,31,222,32,113,32,170,32,171,33,109,33,111,33,147,33,166,34,62,34,73,34,123,34,139,35,43,35,84,35,93,35,188,36,151,36,193,37,181,38,44,38,149,38,172,39,137,40,103,40,184,40,189,40,192,41,133,41,143,41,158,41,175,42,90,42,103,42,175,42,184,43,59,43,169,43,222,44,54,44,172,44,190,45,155,45,214,46,91,46,106,46,172,46,190,47,154,47,162,47,197,47,222,48,115,48,126,48,193,48,198,49,58,49,61,49,181,50,51,50,88,50,121,50,161,51,71,51,121,52,167,53,82,53,132,53,139,53,221,54,149,54,186,54,190,55,105,55,156,55,210,55,223,56,217,56,224,57,68,57,69,57,127,57,141,58,61,58,121,58,161,59,93,59,222,62,82,62,139,63,74,63,180,63,182,63,196,64,70,64,140,64,143,64,158,65,91,65,105,65,145,65,223,66,85,66,86,66,127,66,131,67,101,67,113,67,135,67,179,68,69,68,72,68,127,69,119,69,141,70,116,70,176,71,88,73,123,73,192,73,221,74,78,74,180,74,194,75,112,75,168,75,179,76,166,76,219,77,94,77,140,77,169,77,188,78,99,78,182,78,194,80,113,80,135,80,181,81,85,81,100,82,83,82,132,82,139,83,107,83,132,83,146,84,169,84,188,85,100,85,131,86,131,86,152,86,222,87,183,87,217,88,161,89,92,89,109,90,175,90,198,91,105,91,145,91,190,93,188,94,162,94,176,94,197,95,125,95,159,95,175,95,198,96,137,96,222,97,119,97,167,98,156,98,161,98,210,99,144,99,186,99,194,100,183,100,197,101,120,101,129,101,135,101,179,102,128,102,177,102,180,102,184,102,189,103,133,103,175,103,184,103,192,104,106,104,145,104,187,104,194,105,190,105,223,106,172,106,194,107,108,107,130,107,132,107,146,108,130,108,132,108,142,108,164,109,111,109,166,110,111,110,136,110,147,110,148,110,196,111,147,111,148,112,114,112,115,112,120,112,198,113,156,113,161,114,138,114,168,114,198,115,120,115,198,116,125,116,158,117,165,117,183,117,197,118,153,118,171,118,179,119,160,119,167,120,126,122,190,123,139,123,221,124,138,124,184,124,198,124,216,125,158,125,159,126,129,126,193,127,152,128,130,128,164,128,174,128,177,128,189,129,135,129,151,130,146,130,164,130,177,131,154,131,155,131,222,132,142,133,143,133,175,133,192,134,160,134,222,135,181,136,147,136,177,136,196,138,168,138,195,138,198,139,221,140,143,140,176,140,203,142,164,142,173,142,221,143,188,144,149,144,186,144,194,145,163,145,187,146,166,146,177,147,166,147,177,148,185,148,190,148,196,149,194,150,159,150,176,150,191,150,198,151,183,151,193,152,160,152,222,153,178,153,179,153,208,154,155,154,222,155,197,156,161,156,223,157,165,157,218,157,224,159,198,160,167,160,222,162,207,162,222,163,170,163,220,163,223,164,173,164,174,165,191,165,224,166,177,168,179,169,207,169,222,170,171,170,200,170,223,171,208,172,190,173,202,173,205,173,221,174,189,174,205,174,215,175,198,176,197,178,187,178,213,180,184,180,211,180,212,182,185,182,186,182,196,184,189,184,195,185,190,185,201,185,206,186,190,186,206,187,199,187,204,187,220,188,203,189,192,191,197,191,198,191,218,192,202,192,215,193,209,193,224,194,199,194,204,195,204,195,211,195,216,196,201,196,212,197,214,198,209,200,223,204,213
+];
+function genCastle(n, seed) {
+  var rng = mulberry32(seed || 11);
+  var strokes = [];
+  function S(raw, weight) { strokes.push({ raw: raw, weight: weight == null ? 1 : weight }); }
+  function tower(cx, tipY, baseY, halfW, flag) {
+    var spire = Math.max(5.5, Math.min(14, (baseY - tipY) * 0.22));
+    var sh = tipY + spire;
+    S([[cx - halfW, sh], [cx, tipY], [cx + halfW, sh]], 1.35);
+    S([[cx - halfW, sh], [cx - halfW, baseY]], 1.25);
+    S([[cx + halfW, sh], [cx + halfW, baseY]], 1.25);
+    if (halfW >= 3) S([[cx, sh + 0.8], [cx, baseY]], 0.85);
+    var ribs = halfW > 5 ? 4 : 2;
+    for (var i = 1; i <= ribs; i++) {
+      var y = sh + (baseY - sh) * i / (ribs + 1);
+      S([[cx - halfW, y], [cx + halfW, y]], 0.28);
+    }
+    if (flag) {
+      var fx = cx + Math.max(6, halfW * 2.6);
+      S([[cx, tipY], [fx, tipY - 0.4]], 0.55);
+      S([[fx, tipY - 0.4], [fx - halfW * 1.1, tipY + 1.6], [fx, tipY + 3.1]], 0.4);
+    }
+  }
+  /* geometric bird perched on the far-left spire */
+  S([[19, 12], [15.2, 9], [12.4, 11.2], [14.6, 14.2], [10.2, 16.4], [6.2, 13.2], [4.2, 8.6], [7.4, 5.6], [11.2, 7.2], [13.6, 4.2], [16.4, 8.4], [19, 12]], 1.5);
+  S([[7.2, 6.2], [5.2, 3.4], [9.4, 5.2]], 0.45);
+  S([[9.6, 16.2], [11.2, 22]], 0.35);
+  S([[11.2, 22], [11.2, 76]], 1.35);
+  S([[8.6, 31], [11.2, 26.5], [13.8, 31]], 0.55);
+  S([[8.6, 31], [8.6, 76]], 0.9);
+  S([[13.8, 31], [13.8, 76]], 0.9);
+  tower(24, 16, 76, 3.3, true);
+  tower(34, 8, 76, 3.7, true);
+  tower(45, 20, 76, 3.0, true);
+  tower(56, 11, 76, 4.1, true);
+  tower(67, 28, 78, 2.3, false);
+  /* rose tower */
+  tower(82, 5, 74, 7.4, true);
+  S([[76.2, 27], [87.8, 27], [87.8, 39.5], [76.2, 39.5], [76.2, 27]], 0.85);
+  S([[76.2, 27], [87.8, 39.5]], 0.4);
+  S([[87.8, 27], [76.2, 39.5]], 0.4);
+  S([[80, 27], [80, 39.5]], 0.25);
+  S([[76.2, 33.2], [87.8, 33.2]], 0.25);
+  S([[76.2, 45], [87.8, 45], [87.8, 57.5], [76.2, 57.5], [76.2, 45]], 0.85);
+  S([[76.2, 45], [87.8, 57.5]], 0.4);
+  S([[87.8, 45], [76.2, 57.5]], 0.4);
+  var rose = [];
+  for (var a = 0; a <= 14; a++) {
+    var ang = a / 14 * Math.PI * 2;
+    rose.push([82 + Math.cos(ang) * 4.3, 15.2 + Math.sin(ang) * 4.3]);
+  }
+  S(rose, 0.95);
+  for (var a2 = 0; a2 < 7; a2++) {
+    var ang2 = a2 / 7 * Math.PI * 2;
+    S([[82, 15.2], [82 + Math.cos(ang2) * 4.3, 15.2 + Math.sin(ang2) * 4.3]], 0.22);
+  }
+  /* vine beside the rose tower */
+  var vine = [];
+  for (var v = 0; v <= 8; v++) {
+    var t = v / 8;
+    vine.push([88.6 + Math.sin(t * 6) * 1.1, 18 + t * 50]);
+  }
+  S(vine, 0.45);
+  /* courtyard tree trunk and branches; canopy is filled separately */
+  S([[96, 74], [96, 58], [94.2, 52]], 0.75);
+  S([[96, 61], [89, 50]], 0.4);
+  S([[96, 62], [103, 49]], 0.4);
+  S([[96, 66], [90.5, 58]], 0.25);
+  tower(110, 14, 74, 4.4, true);
+  /* columned battlement */
+  var wallL = 118, wallR = 146, wallTop = 32, wallBase = 74;
+  var merlon = 3.4;
+  var cren = [[wallL, wallTop + 4.2]];
+  var xx = wallL;
+  while (xx < wallR - 0.4) {
+    var x2 = Math.min(wallR, xx + merlon);
+    cren.push([xx, wallTop + 4.2], [xx, wallTop], [x2, wallTop], [x2, wallTop + 4.2]);
+    xx = x2 + merlon * 0.75;
+  }
+  cren.push([wallR, wallTop + 4.2]);
+  S(cren, 1.15);
+  S([[wallL, wallTop + 4.2], [wallL, wallBase]], 1);
+  S([[wallR, wallTop + 4.2], [wallR, wallBase]], 1);
+  for (var vx = wallL + 2.1; vx < wallR - 0.4; vx += 2.15) S([[vx, wallTop + 4.5], [vx, wallBase]], 0.95);
+  tower(154, 18, 72, 3.5, true);
+  var stair = [];
+  for (var s = 0; s < 9; s++) stair.push([146 + s * 1.15, 74 - s * 2.05]);
+  S(stair, 0.7);
+  for (var s2 = 0; s2 < 8; s2++) S([[146 + s2 * 1.15, 74 - s2 * 2.05], [146 + s2 * 1.15, 74 - (s2 + 1) * 2.05]], 0.18);
+  /* right-hand geometric spires */
+  for (var i = 0; i <= 12; i++) S([[168, 8], [156 + i * 1.7, 40]], 0.62);
+  S([[156, 40], [176.4, 40]], 0.35);
+  for (var i2 = 0; i2 <= 9; i2++) S([[172, 46], [158 + i2 * 2.15, 80]], 0.5);
+  for (var d = 0; d < 6; d++) {
+    var cy = 14 + d * 7.2, cxd = 178.5, rw = 4.2, rh = 3.3;
+    S([[cxd, cy - rh], [cxd + rw, cy], [cxd, cy + rh], [cxd - rw, cy], [cxd, cy - rh]], 0.72);
+  }
+  for (var c = 0; c < 7; c++) {
+    var cy2 = 34 + c * 4.6;
+    S([[158, cy2], [164.5, cy2 - 2.4], [171, cy2]], 0.32);
+  }
+  S([[8, 76], [160, 76]], 1.45);
+  /* subterranean maze */
+  var cols = 18, rows = 5;
+  var x0 = 8, y0 = 78, cw = 7.6, ch = 3.5;
+  S([[x0, y0], [x0 + cols * cw, y0]], 0.55);
+  S([[x0, y0 + rows * ch], [x0 + cols * cw, y0 + rows * ch]], 0.55);
+  S([[x0, y0], [x0, y0 + rows * ch]], 0.4);
+  S([[x0 + cols * cw, y0], [x0 + cols * cw, y0 + rows * ch]], 0.4);
+  for (var r = 0; r < rows; r++) {
+    for (var c3 = 0; c3 < cols; c3++) {
+      if (c3 < cols - 1 && rng() < 0.58) {
+        var wx = x0 + (c3 + 1) * cw;
+        S([[wx, y0 + r * ch], [wx, y0 + (r + 1) * ch]], 0.22);
+      }
+      if (r < rows - 1 && rng() < 0.52) {
+        var wy = y0 + (r + 1) * ch;
+        S([[x0 + c3 * cw, wy], [x0 + (c3 + 1) * cw, wy]], 0.22);
+      }
+    }
+  }
+  for (var k = 0; k < 8; k++) {
+    var bx0 = 36 + k * 8.2;
+    S([[bx0, 99.2], [bx0 + 4.1, 93.2], [bx0 + 8.2, 99.2]], 0.5);
+    S([[bx0, 93.2], [bx0 + 4.1, 99.2], [bx0 + 8.2, 93.2]], 0.5);
+  }
+  tower(20, 66, 76, 2.2, false);
+  tower(32, 68, 76, 1.8, false);
+  S([[20, 76], [20, 88]], 0.3);
+  S([[32, 76], [32, 90]], 0.3);
+  var weights = [];
+  for (var si = 0; si < strokes.length; si++) {
+    var raw = strokes[si].raw, L = 0;
+    for (var p = 1; p < raw.length; p++) {
+      var dx = raw[p][0] - raw[p - 1][0], dy = raw[p][1] - raw[p - 1][1];
+      L += Math.sqrt(dx * dx + dy * dy);
+    }
+    weights.push(Math.max(0.2, L) * strokes[si].weight);
+  }
+  var canopyN = clamp(Math.round(n * 0.11), 10, 260);
+  var budget = Math.max(strokes.length * 2, n - canopyN);
+  if (budget + canopyN > n) canopyN = Math.max(8, n - budget);
+  var counts = weights.map(function () { return 0; });
+  var order = weights.map(function (w, i) { return { w: w, i: i }; }).sort(function (a, b) { return b.w - a.w; });
+  var left = budget;
+  for (var oi = 0; oi < order.length && left >= 2; oi++) { counts[order[oi].i] = 2; left -= 2; }
+  var ws = 0;
+  for (var wi = 0; wi < counts.length; wi++) if (counts[wi]) ws += weights[wi];
+  if (ws > 0 && left > 0) {
+    var given = 0, extras = [];
+    for (var wi2 = 0; wi2 < counts.length; wi2++) if (counts[wi2]) {
+      var add = Math.floor(left * weights[wi2] / ws);
+      counts[wi2] += add; given += add; extras.push(wi2);
+    }
+    extras.sort(function (a, b) { return weights[b] - weights[a]; });
+    for (var r2 = 0; r2 < left - given; r2++) counts[extras[r2 % extras.length]]++;
+  }
+  var pts = [], links = [], set = {};
+  function pushPt(x, y) {
+    pts.push({ x: clamp(x / 186, 0.012, 0.988), y: clamp(y / 102, 0.012, 0.988) });
+    return pts.length - 1;
+  }
+  for (var s3 = 0; s3 < strokes.length; s3++) {
+    var m = counts[s3];
+    if (m < 2) continue;
+    var raw2 = strokes[s3].raw;
+    var lens = [0];
+    for (var p2 = 1; p2 < raw2.length; p2++) {
+      var dx2 = raw2[p2][0] - raw2[p2 - 1][0], dy2 = raw2[p2][1] - raw2[p2 - 1][1];
+      lens.push(lens[p2 - 1] + Math.sqrt(dx2 * dx2 + dy2 * dy2));
+    }
+    var total = lens[lens.length - 1] || 1;
+    var prev = -1;
+    for (var s4 = 0; s4 < m; s4++) {
+      var dist = total * (s4 / (m - 1));
+      var seg = 1;
+      while (seg < lens.length - 1 && lens[seg] < dist) seg++;
+      var span = (lens[seg] - lens[seg - 1]) || 1;
+      var tt = (dist - lens[seg - 1]) / span;
+      var id = pushPt(
+        raw2[seg - 1][0] + (raw2[seg][0] - raw2[seg - 1][0]) * tt,
+        raw2[seg - 1][1] + (raw2[seg][1] - raw2[seg - 1][1]) * tt
+      );
+      if (prev >= 0) addLink(links, set, prev, id);
+      prev = id;
+    }
+  }
+  var trunk = pts.length ? pts[pts.length - 1] : null;
+  var canopy = [];
+  var cx0 = 96 / 186, cy0 = 46 / 102, rx = 11 / 186, ry = 8.5 / 102;
+  for (var ci = 0; ci < canopyN; ci++) {
+    var ang3 = ci * 2.399963;
+    var rad = Math.sqrt((ci + 0.5) / canopyN);
+    canopy.push(pts.length);
+    pts.push({
+      x: clamp(cx0 + Math.cos(ang3) * rx * rad, 0.02, 0.98),
+      y: clamp(cy0 + Math.sin(ang3) * ry * rad, 0.02, 0.98)
+    });
+  }
+  if (canopy.length > 1) {
+    var reach = Math.max(rx, ry) * 2.4;
+    var pack = knnLinks(pts, 4, reach, 1, function (i) {
+      return i >= canopy[0];
+    });
+    for (var e = 0; e < pack.links.length; e++) addLink(links, set, pack.links[e][0], pack.links[e][1]);
+    var best = canopy[0], bd = 1e9;
+    for (var ci2 = 0; ci2 < canopy.length; ci2++) {
+      var d3 = dist2(pts[canopy[ci2]], { x: 96 / 186, y: 58 / 102 }, 1);
+      if (d3 < bd) { bd = d3; best = canopy[ci2]; }
+    }
+    if (trunk) addLink(links, set, best, Math.max(0, canopy[0] - 1));
+  }
+  var join = (7 / 186) * (7 / 186);
+  for (var i3 = 0; i3 < pts.length; i3++) {
+    for (var j3 = i3 + 1; j3 < pts.length; j3++) {
+      var dx3 = pts[i3].x - pts[j3].x, dy3 = pts[i3].y - pts[j3].y;
+      if (dx3 * dx3 + dy3 * dy3 < join) addLink(links, set, i3, j3);
+    }
+  }
+  return {
+    points: pts, links: links, fit: 'rect', foci: [], nebula: 'none',
+    style: 'castle', aspect: 186 / 102, lockAspect: true, exact: true
+  };
+}
+function genBeast() {
+  var pts = [];
+  for (var i = 0; i < BEAST_PTS.length; i += 2) pts.push({ x: BEAST_PTS[i], y: BEAST_PTS[i + 1] });
+  var links = [];
+  for (var e = 0; e < BEAST_EDGES.length; e += 2) links.push([BEAST_EDGES[e], BEAST_EDGES[e + 1]]);
+  return {
+    points: pts, links: links, fit: 'rect', foci: [], nebula: 'none',
+    style: 'beast', aspect: BEAST_ASPECT, lockAspect: true, exact: true
+  };
+}
 function generateMap(style, count, params, seed, aspect) {
   var rng = mulberry32(seed || 1);
   var p = params || {};
   var out;
-  if (style === 'spiral') out = genSpiral(count, p, rng);
+  if (style === 'castle') out = genCastle(count, seed);
+  else if (style === 'beast') out = genBeast();
+  else if (style === 'spiral') out = genSpiral(count, p, rng);
   else if (style === 'rings') out = genRings(count, p);
   else if (style === 'binary') out = genBinary(count, p, rng);
   else if (style === 'web') out = genWeb(count, p, rng, aspect || 1);
@@ -1008,22 +1282,28 @@ function generateMap(style, count, params, seed, aspect) {
   else if (style === 'helix') out = genHelix(count, p, rng);
   else out = genClassic(count, p, rng, aspect || 1);
   var pts = out.points || [];
-  if (pts.length > count) pts.length = count;
-  var guard = 0;
-  while (pts.length < count && pts.length && guard++ < count * 8) {
-    var host = pts[Math.floor(rng() * pts.length)];
-    pts.push(clampPt({
-      x: host.x + (rng() - 0.5) * 0.045,
-      y: host.y + (rng() - 0.5) * 0.045
-    }));
+  if (!out.exact) { for (var i2 = 0; i2 < pts.length; i2++) clampPt(pts[i2]); }
+  if (!out.exact) {
+    if (pts.length > count) pts.length = count;
+    var guard = 0;
+    while (pts.length < count && pts.length && guard++ < count * 8) {
+      var host = pts[Math.floor(rng() * pts.length)];
+      pts.push(clampPt({
+        x: host.x + (rng() - 0.5) * 0.045,
+        y: host.y + (rng() - 0.5) * 0.045
+      }));
+    }
   }
-  for (var i2 = 0; i2 < pts.length; i2++) clampPt(pts[i2]);
   out.points = pts;
   out.links = out.links || [];
-  var linkAspect = out.fit === 'square' ? 1 : (aspect || 1);
-  ensureLinks(out.points, out.links, linkAspect);
+  if (!out.exact) {
+    var linkAspect = out.fit === 'square' ? 1 : (aspect || 1);
+    ensureLinks(out.points, out.links, linkAspect);
+  } else {
+    ensureLinks(out.points, out.links, out.fit === 'square' ? 1 : (out.aspect || aspect || 1));
+  }
   out.style = style;
-  out.aspect = aspect || 1;
+  if (!out.lockAspect) out.aspect = aspect || 1;
   return out;
 }
 function rebuildPaintLinks(points, design) {
@@ -1116,7 +1396,7 @@ function worldToScreen(x, y) {
 }
 function zoomAt(sx, sy, factor) {
   var before = screenToWorld(sx, sy);
-  var rel = clamp((cam.k * factor) / (fitK || 1), 0.35, 7);
+  var rel = clamp((cam.k * factor) / (fitK || 1), 0.28, 14);
   cam.k = (fitK || 1) * rel;
   cam.x = before.x - (sx - W / 2) / cam.k;
   cam.y = before.y - (sy - H / 2) / cam.k;
@@ -1167,8 +1447,9 @@ function setWorld() {
 }
 function starR() {
   var n = nodes ? nodes.length : 20;
-  var r = 16 * Math.sqrt(32 / Math.max(1, n));
-  return clamp(r, 3.3, 16);
+  var r = 16 * Math.sqrt(28 / Math.max(1, n));
+  var minR = n > 1400 ? 1.25 : n > 600 ? 1.8 : 3.1;
+  return clamp(r, minR, 16);
 }
 
 /* ── SCORING ───────────────────────────────────────────── */
@@ -1201,6 +1482,50 @@ function beamPath(adjT, start, goal, width, nodeN) {
   }
   return best;
 }
+function fastHqPath(adjT, start, goal) {
+  var parent = {}, pw = {}, hops = {};
+  var q = [start];
+  parent[start] = -1;
+  for (var qi = 0; qi < q.length; qi++) {
+    var u = q[qi], nbs = adjT[u] || [];
+    for (var k = 0; k < nbs.length; k++) {
+      var v = nbs[k].to;
+      if (parent[v] == null) { parent[v] = u; pw[v] = nbs[k].d; q.push(v); }
+    }
+  }
+  if (parent[goal] == null) return 0;
+  var qq = [goal];
+  hops[goal] = 0;
+  for (var qj = 0; qj < qq.length; qj++) {
+    var u2 = qq[qj], nbs2 = adjT[u2] || [];
+    for (var k2 = 0; k2 < nbs2.length; k2++) {
+      var v2 = nbs2[k2].to;
+      if (hops[v2] == null) { hops[v2] = hops[u2] + 1; qq.push(v2); }
+    }
+  }
+  var base = 0, cur = goal;
+  while (cur !== start && parent[cur] != null && parent[cur] !== -1) { base += pw[cur] || 0; cur = parent[cur]; }
+  var vis = {};
+  vis[start] = 1;
+  cur = start;
+  var greedy = 0, guard = 0;
+  while (cur !== goal && guard++ < 600) {
+    var nbs3 = adjT[cur] || [], best = null, bs = -1e15;
+    var hc = hops[cur] == null ? 999 : hops[cur];
+    for (var k3 = 0; k3 < nbs3.length; k3++) {
+      if (vis[nbs3[k3].to]) continue;
+      var hv = hops[nbs3[k3].to] == null ? 999 : hops[nbs3[k3].to];
+      var sc = nbs3[k3].d + (hc - hv) * 40 + (nbs3[k3].to === goal ? 100000 : 0);
+      if (sc > bs) { bs = sc; best = nbs3[k3]; }
+    }
+    if (!best) break;
+    vis[best.to] = 1;
+    greedy += best.d;
+    cur = best.to;
+  }
+  if (cur !== goal) greedy = 0;
+  return Math.max(base, greedy);
+}
 function hqToHqScore(teamIdx) {
   var team = teams[teamIdx];
   if (!team || team.hq < 0 || team.hq2 < 0) return 0;
@@ -1220,8 +1545,10 @@ function hqToHqScore(teamIdx) {
   }
   for (var key in adjT) adjT[key].sort(function (a, b) { return b.d - a.d; });
   var ownedCount = team.nodes.length;
-  var beamBest = beamPath(adjT, team.hq, team.hq2, ownedCount > 24 ? 36 : 20, nodes.length);
-  if (ownedCount > 26) return beamBest;
+  var fast = fastHqPath(adjT, team.hq, team.hq2);
+  if (ownedCount > 18 || (nodes && nodes.length > 600)) return fast;
+  var beamBest = Math.max(fast, beamPath(adjT, team.hq, team.hq2, ownedCount > 24 ? 24 : 16, nodes.length));
+  if (ownedCount > 16) return beamBest;
   var best = beamBest;
   var usedE = {}, usedN = {}, usedW = 0, iters = 0, aborted = false;
   function dfs(node, dist) {
@@ -1585,6 +1912,20 @@ function draw() {
   var rOwned = nodes.length > 120 ? 2.5 : 4.4;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  var plain = [], touch = [], lockedE = [], ownedE = [[], [], [], []];
+  function strokeChain(list, color, width) {
+    if (!list.length) return;
+    ctx.beginPath();
+    for (var i = 0; i < list.length; i++) {
+      var ed = edges[list[i]];
+      ctx.moveTo(nodes[ed.a].x, nodes[ed.a].y);
+      ctx.lineTo(nodes[ed.b].x, nodes[ed.b].y);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width / cam.k;
+    ctx.setLineDash([]);
+    ctx.stroke();
+  }
   for (var e = 0; e < edges.length; e++) {
     var ed = edges[e];
     if (ed.drawProgress <= 0) continue;
@@ -1596,22 +1937,19 @@ function draw() {
       drawEdgePartial(na, nb, ed.drawProgress, col, (connected ? rOwned : 1.6) / cam.k);
       continue;
     }
-    ctx.beginPath();
-    ctx.moveTo(na.x, na.y);
-    ctx.lineTo(nb.x, nb.y);
-    if (ed.locked) { ctx.strokeStyle = alphaHex('#ff7733', 0.9); ctx.lineWidth = 3.2 / cam.k; }
-    else if (connected) { ctx.strokeStyle = alphaHex(teams[aO].color, 0.95); ctx.lineWidth = rOwned / cam.k; }
-    else {
-      ctx.strokeStyle = (aO >= 0 || bO >= 0) ? '#3a6a90' : (nodes.length > 80 ? '#3a6488' : '#2a4a66');
-      ctx.lineWidth = ((aO >= 0 || bO >= 0) ? 2 : 1.5) / cam.k;
-    }
-    ctx.setLineDash([]);
-    ctx.stroke();
+    if (ed.locked) lockedE.push(e);
+    else if (connected) ownedE[aO].push(e);
+    else if (aO >= 0 || bO >= 0) touch.push(e);
+    else plain.push(e);
     if (showLabels) {
       if (connected || ed.locked) drawDistLabel(na, nb, ed.d, ed.locked ? '#ff9944' : teams[aO >= 0 ? aO : bO].color, 1);
       else drawDistLabel(na, nb, ed.d, '#6a9ab0', 0.8);
     }
   }
+  strokeChain(plain, nodes.length > 80 ? '#3a6488' : '#2a4a66', 1.5);
+  strokeChain(touch, '#3a6a90', 2);
+  strokeChain(lockedE, alphaHex('#ff7733', 0.9), 3.2);
+  for (var ti = 0; ti < teams.length; ti++) strokeChain(ownedE[ti], alphaHex(teams[ti].color, 0.95), rOwned);
   if (cpuFocus && cpuFocus.link >= 0 && nodes[cpuFocus.link]) {
     var A = nodes[cpuFocus.ni], B = nodes[cpuFocus.link];
     ctx.save();
@@ -2475,13 +2813,14 @@ function bootGame(spec) {
       var st = styleById(spec.style);
       var aspect = field.w / Math.max(1, field.h);
       design = generateMap(spec.style, spec.count, spec.params, spec.seed, st.fit === 'square' ? 1 : aspect);
-      design.aspect = aspect;
+      if (!design.lockAspect) design.aspect = aspect;
     }
     var built = materialize(design, W, H);
     nodes = built.nodes;
     edges = built.edges;
     meta = built.meta;
     buildAdj();
+    lockRoster();
     teams = [];
     for (var i = 0; i < teamCount; i++) {
       var nm = (teamNames[i] || ('Team ' + (i + 1))).trim() || ('Team ' + (i + 1));
@@ -2506,16 +2845,6 @@ function bootGame(spec) {
   }, 40);
 }
 document.getElementById('start-btn').onclick = function () {
-  var params = paramMemory[mapStyle] || defaultParams(mapStyle);
-  bootGame({ style: mapStyle, count: starCount, params: params, seed: randSeed() });
-};
-document.getElementById('solo-btn').onclick = function () {
-  teamCount = 2;
-  isComputer[0] = false;
-  isComputer[1] = true;
-  if (!cpuDiff[1]) cpuDiff[1] = 'medium';
-  document.getElementById('tc-disp').textContent = '2';
-  renderInputs();
   var params = paramMemory[mapStyle] || defaultParams(mapStyle);
   bootGame({ style: mapStyle, count: starCount, params: params, seed: randSeed() });
 };
@@ -2631,7 +2960,7 @@ function resizeDesigner(refit) {
       var st = styleById(dDesign.style);
       var aspect = field.w / Math.max(1, field.h);
       var fresh = generateMap(dDesign.style, dDesign.points.length ? +document.getElementById('d-count').value : starCount, readDesignerParams(), +document.getElementById('d-seed').value || dSeed, st.fit === 'square' ? 1 : aspect);
-      fresh.aspect = aspect;
+      if (!fresh.lockAspect) fresh.aspect = aspect;
       dDesign = fresh;
     }
     rematerializePreview(refit !== false);
@@ -2684,19 +3013,30 @@ function renderDesignerControls() {
 }
 function setDesignerStyle(id) {
   if (dDesign) dDesign.style = id;
+  var st = styleById(id);
+  var slider = document.getElementById('d-count');
+  slider.disabled = !!st.fixed;
+  if (!st.fixed && id === 'castle' && +slider.value < 500) {
+    slider.value = '900';
+    document.getElementById('d-count-val').textContent = '900';
+  }
   renderDesignerControls();
   regenerateDesigner(true);
 }
 function regenerateDesigner(refit) {
   var style = dDesign ? dDesign.style : 'spiral';
-  var count = clamp(+document.getElementById('d-count').value || 80, 8, 500);
+  var count = clamp(+document.getElementById('d-count').value || 80, 8, MAX_STARS);
   var seed = +document.getElementById('d-seed').value || randSeed();
   dSeed = seed;
   var field = playfield(Math.max(dW, 400), Math.max(dH, 300));
   var st = styleById(style);
   var aspect = field.w / Math.max(1, field.h);
   dDesign = generateMap(style, count, readDesignerParams(), seed, st.fit === 'square' ? 1 : aspect);
-  dDesign.aspect = aspect;
+  if (!dDesign.lockAspect) dDesign.aspect = aspect;
+  if (dDesign.exact && dDesign.points) {
+    document.getElementById('d-count').value = String(dDesign.points.length);
+    document.getElementById('d-count-val').textContent = String(dDesign.points.length);
+  }
   dDesign.painted = false;
   document.getElementById('d-hint').textContent = 'Scroll to zoom. Drag to pan. Alt-drag pans while painting.';
   rematerializePreview(refit !== false);
@@ -2820,7 +3160,7 @@ function paintNorm(norm) {
   var minD = 0.55 / Math.sqrt(Math.max(24, dDesign.points.length + orbit.length));
   var added = false;
   for (var i = 0; i < orbit.length; i++) {
-    if (dDesign.points.length >= 500) break;
+    if (dDesign.points.length >= MAX_STARS) break;
     var ok = true;
     for (var j = 0; j < dDesign.points.length; j++) {
       var dx = dDesign.points[j].x - orbit[i].x, dy = dDesign.points[j].y - orbit[i].y;
@@ -2980,7 +3320,7 @@ document.getElementById('d-launch').onclick = function () {
   if (!dDesign || dDesign.points.length < minStars()) return;
   starCount = dDesign.points.length;
   mapStyle = dDesign.style || mapStyle;
-  setStars(Math.min(500, Math.max(starCount, minStars())));
+  setStars(Math.min(MAX_STARS, Math.max(starCount, minStars())));
   setStyle(mapStyle);
   var snapshot = {
     points: dDesign.points.map(function (p) { return { x: p.x, y: p.y }; }),
